@@ -51,11 +51,20 @@ Contract ID and proof transactions are recorded in
 spend and the rejected spends (over per-call cap, unlisted seller, expired
 policy) so anyone can verify enforcement on a block explorer.
 
+## Paid-API gateway (x402)
+
+[`gateway/`](gateway/README.md) sells one listing (`price-feed`, $0.04 per
+call) over x402. Settlement is a `vault.spend` call (custom scheme
+`exact-vault`), not a raw transfer from the agent's wallet, so the policy
+above is enforced on-chain at payment time: unpaid requests get `402`,
+in-policy payments settle and release the data, and out-of-policy payments
+— including hand-signed hostile payloads — are refused with no data
+released. `gateway/scripts/demo.mjs` runs that whole scenario on testnet.
+
 ## Honest limits (current state)
 
 - Testnet only; the demo token is a test asset, not mainnet USDC.
 - One owner, one agent, one token per vault instance.
 - The daily cap resets at UTC midnight, not on a rolling window.
-- The paid-API gateway (x402) and demo page are separate components being
-  built next; this repo currently contains the vault contract, its tests,
-  and the deploy/proof scripts.
+- The gateway sells one listing and speaks a custom x402 scheme
+  (`exact-vault`); the demo page is a separate component being built next.

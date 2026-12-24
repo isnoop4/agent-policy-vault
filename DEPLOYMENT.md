@@ -64,3 +64,30 @@ simulation and submits the violating call for real).
 
 After the proofs: vault balance 9.96 TUSD, spent today 0.04 TUSD, policy
 restored to the values above.
+
+## Gateway proofs (2026-12-24)
+
+x402 gateway (`gateway/`, scheme `exact-vault`, listing `price-feed` at
+0.04 TUSD) verified end-to-end on testnet. Settlement transactions are
+`vault.spend` calls submitted by the facilitator/seller account (fee
+sponsored); the agent only signs the spend auth entry.
+
+- ✅ First paid call — HTTP 402 → agent pays → HTTP 200 + data:
+  `76d6c884027596ff69c46b5fa5aa12507772e5f2e37dd74851479bfabae7e209`
+  (vault 9.96 → 9.92 TUSD, seller 0.04 → 0.08 TUSD)
+- ✅ Demo script run (`gateway/scripts/demo.mjs`, all checks PASS):
+  paid call `42d2c537be6052b35d41eacadb8b4d67bbf5e79fbd7dd68621add39b354f8bdb`
+  (vault 9.92 → 9.88 TUSD)
+- ❌ Out-of-policy through the gateway: owner tightened the per-call cap
+  to 0.01 TUSD (`dbbb0414538eeab4b9af5c68ff295da7dda0df476cd766f52f97e05f5503dff1`),
+  the normal agent client was refused with `PerCallCapExceeded`, and a
+  hand-signed hostile payload got HTTP 402 (`vault_policy_rejected` from
+  facilitator simulation) with no data released and no balance change.
+  Policy restored afterwards:
+  `72e17c9ec105a1116b291cd21906bbaf6a4459b78738be382ef68c8f644966e2`
+
+After the proofs: vault balance 9.88 TUSD, spent today 0.08 TUSD, policy
+back to the values above. Note the hostile attempt was rejected at
+facilitator simulation, so no failed settlement transaction exists for it;
+the on-chain failed-transaction proofs are the direct `spend` rejections
+from 2026-12-23 above.
