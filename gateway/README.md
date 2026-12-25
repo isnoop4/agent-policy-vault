@@ -64,5 +64,8 @@ are refused with no data released, then the policy is restored.
 - Price data comes from CoinGecko's public API at request time; if the
   upstream fetch fails the response says so (`price: null`) instead of
   serving stale data as live.
-- The demo page (owner policy view + agent purchase view) is a separate
-  component being built next.
+- The demo page (`GET /demo`, `public/demo.html`) is read-only: it shows
+  live policy from `/api/vault-state`, the listing and purchase flow, a
+  free unpaid-402 probe, and links to the on-chain proof transactions.
+  Actually paying needs the agent key, so purchases run from the agent
+  client, never from the page.

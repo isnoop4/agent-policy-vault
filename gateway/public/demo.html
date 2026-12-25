@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Policy Vault — demo</title>
+<style>
+  :root { color-scheme: light dark; --accent:#6d28d9; --ok:#15803d; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { font-family:system-ui,-apple-system,sans-serif; margin:0; padding:16px;
+         max-width:640px; margin-inline:auto; line-height:1.45; }
+  h1 { font-size:1.35rem; margin:0 0 4px; }
+  .sub { opacity:.75; margin:0 0 16px; font-size:.95rem; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tabs button { flex:1; padding:12px; font-size:1rem; border-radius:12px;
+    border:1px solid #8886; background:transparent; color:inherit; cursor:pointer; }
+  .tabs button[aria-selected="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .card { border:1px solid #8886; border-radius:14px; padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:1rem; margin:0 0 10px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:5px 0; }
+  .row .k { opacity:.75; } .row .v { font-weight:600; text-align:right; word-break:break-all; }
+  .mono { font-family:ui-monospace,monospace; font-size:.8rem; font-weight:400; }
+  .bar { height:10px; border-radius:6px; background:#8883; overflow:hidden; margin:8px 0 4px; }
+  .bar > div { height:100%; background:var(--accent); }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.85rem; font-weight:600; }
+  .pill.ok { background:#15803d22; color:var(--ok); }
+  .pill.bad { background:#b91c1c22; color:var(--bad); }
+  button.action { width:100%; padding:14px; font-size:1rem; border-radius:12px; border:0;
+    background:var(--accent); color:#fff; cursor:pointer; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:.8rem; background:#8881;
+        border-radius:10px; padding:10px; margin:10px 0 0; }
+  ol { margin:0; padding-left:20px; } li { padding:3px 0; }
+  a { color:var(--accent); }
+  .limits { font-size:.9rem; } .limits li { padding:2px 0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<h1>Agent Policy Vault</h1>
+<p class="sub">The owner sets a spending policy on-chain. The agent buys API
+data per call over x402 — and the vault itself rejects any payment outside
+the policy. Stellar testnet.</p>
+
+<div class="tabs" role="tablist">
+  <button id="tab-owner" role="tab" aria-selected="true">Owner view</button>
+  <button id="tab-agent" role="tab" aria-selected="false">Agent view</button>
+</div>
+
+<section id="view-owner">
+  <div class="card">
+    <h2>Live policy <span id="policy-pill" class="pill ok">loading…</span></h2>
+    <div class="row"><span class="k">Per-call cap</span><span class="v" id="per-call">—</span></div>
+    <div class="row"><span class="k">Daily cap</span><span class="v" id="daily-cap">—</span></div>
+    <div class="row"><span class="k">Spent today (UTC)</span><span class="v" id="spent">—</span></div>
+    <div class="bar"><div id="budget-bar" style="width:0%"></div></div>
+    <div class="row"><span class="k">Budget left today</span><span class="v" id="left">—</span></div>
+    <div class="row"><span class="k">Vault balance</span><span class="v" id="balance">—</span></div>
+    <div class="row"><span class="k">Policy expires</span><span class="v" id="expiry">—</span></div>
+  </div>
+  <div class="card">
+    <h2>Allowlist (only these can be paid)</h2>
+    <div id="allowlist">—</div>
+  </div>
+  <div class="card">
+    <h2>Accounts</h2>
+    <div class="row"><span class="k">Owner</span><span class="v mono" id="owner">—</span></div>
+    <div class="row"><span class="k">Agent</span><span class="v mono" id="agent">—</span></div>
+    <div class="row"><span class="k">Vault contract</span><span class="v mono" id="vault">—</span></div>
+  </div>
+  <p class="sub">Numbers above are read live from the vault contract
+  (<span class="mono">GET /api/vault-state</span> → <span class="mono">get_state</span>
+  simulation). The owner changes policy with <span class="mono">set_policy</span>;
+  tightening a cap takes effect immediately, including against spends already
+  made today.</p>
+</section>
+
+<section id="view-agent" hidden>
+  <div class="card">
+    <h2>For sale: <span id="listing">price-feed</span></h2>
+    <div class="row"><span class="k">Data</span><span class="v">XLM/USD spot price</span></div>
+    <div class="row"><span class="k">Price per call</span><span class="v" id="price">—</span></div>
+    <div class="row"><span class="k">Endpoint</span><span class="v mono">GET /api/price-feed</span></div>
+    <div class="row"><span class="k">Payment</span><span class="v">x402 · scheme exact-vault</span></div>
+  </div>
+  <div class="card">
+    <h2>How a purchase works</h2>
+    <ol>
+      <li>Agent calls the endpoint without payment → <b>HTTP 402</b> with the
+          price, seller, vault, and listing.</li>
+      <li>Agent signs one auth entry authorizing exactly
+          <span class="mono">vault.spend(seller, "price-feed", amount)</span>.
+          Its key cannot move vault funds any other way.</li>
+      <li>The facilitator simulates, then settles that spend on-chain,
+          sponsoring the fee. <b>The vault enforces the policy</b> — caps,
+          allowlist, expiry — at settlement.</li>
+      <li>Only after settlement succeeds is the data released, with the
+          transaction hash in the <span class="mono">PAYMENT-RESPONSE</span> header.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Try the 402 challenge (free, no payment)</h2>
+    <button class="action" id="try-402">Call /api/price-feed unpaid</button>
+    <pre id="challenge" hidden></pre>
+    <p class="sub">Actually paying needs the agent key, so the purchase itself
+    runs from the agent client (<span class="mono">npm run agent</span>),
+    not from this page. This page never asks for a key.</p>
+  </div>
+  <div class="card">
+    <h2>Out-of-policy = rejected on-chain</h2>
+    <p>Real failed transactions on testnet, not simulations:</p>
+    <ol>
+      <li>Over per-call cap →
+        <a href="https://stellar.expert/explorer/testnet/tx/e8d710e2413c10ba5aebe10b5bad94142baf75564c18175f5b93dccaec25501b">PerCallCapExceeded</a></li>
+      <li>Seller not on allowlist →
+        <a href="https://stellar.expert/explorer/testnet/tx/2a4a3907ce967725f50590d5c516cbaa45ffb9b541e0c9158c3b527c2cd6a843">NotAllowlisted</a></li>
+      <li>Policy expired →
+        <a href="https://stellar.expert/explorer/testnet/tx/0351bef3363d211c74a108603715f22afaedf601a65fb68dcff783478eef8900">PolicyExpired</a></li>
+      <li>Paid call inside policy →
+        <a href="https://stellar.expert/explorer/testnet/tx/76d6c884027596ff69c46b5fa5aa12507772e5f2e37dd74851479bfabae7e209">settled, data released</a></li>
+    </ol>
+  </div>
+</section>
+
+<div class="card limits">
+  <h2>Honest demo limits</h2>
+  <ul>
+    <li>Testnet only. The token is a self-issued test dollar (TUSD, 7 decimals),
+        not mainnet USDC; the vault is token-agnostic and can point at a real
+        dollar SAC.</li>
+    <li><span class="mono">exact-vault</span> is a custom x402 scheme: generic
+        x402 clients that only speak <span class="mono">exact</span> cannot pay
+        this gateway yet.</li>
+    <li>One listing, one vault, one agent. The facilitator runs in the gateway
+        process for the demo (reached over HTTP as a separate x402 role).</li>
+    <li>Through the gateway, an out-of-policy payment is refused at facilitator
+        simulation, so no failed settlement transaction exists for that path;
+        the on-chain failed-transaction proofs above are direct
+        <span class="mono">spend</span> calls.</li>
+    <li>Price data comes from CoinGecko at request time; if the upstream fetch
+        fails the response says so instead of serving stale data as live.</li>
+  </ul>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const tabs = [["tab-owner","view-owner"],["tab-agent","view-agent"]];
+for (const [tab, view] of tabs) {
+  $(tab).addEventListener("click", () => {
+    for (const [t, v] of tabs) {
+      $(t).setAttribute("aria-selected", String(t === tab));
+      $(v).hidden = v !== view;
+    }
+  });
+}
+const fmt = (units) => (Number(units) / 1e7).toFixed(7).replace(/0+$/,"").replace(/\.$/,".0") + " TUSD";
+
+async function load() {
+  const [info, state] = await Promise.all([
+    fetch("/").then(r => r.json()),
+    fetch("/api/vault-state").then(r => r.json()),
+  ]);
+  $("listing").textContent = info.listing.id;
+  $("price").textContent = info.listing.price + " / call";
+  $("vault").textContent = info.payment.vault;
+  const p = state.policy;
+  $("per-call").textContent = fmt(p.per_call_cap);
+  $("daily-cap").textContent = fmt(p.daily_cap);
+  $("spent").textContent = fmt(state.spent_today);
+  const left = BigInt(p.daily_cap) - BigInt(state.spent_today);
+  $("left").textContent = fmt(left > 0n ? left : 0n);
+  $("budget-bar").style.width =
+    (Number(p.daily_cap) ? Math.min(100, Number(state.spent_today) / Number(p.daily_cap) * 100) : 0) + "%";
+  $("balance").textContent = fmt(state.balance);
+  const expiry = new Date(Number(p.expiry) * 1000);
+  $("expiry").textContent = expiry.toLocaleString();
+  const active = Date.now() / 1000 <= Number(p.expiry);
+  $("policy-pill").textContent = active ? "active" : "expired";
+  $("policy-pill").className = "pill " + (active ? "ok" : "bad");
+  $("allowlist").innerHTML = p.allowlist.map(e =>
+    `<div class="row"><span class="k mono">${e.listing}</span><span class="v mono">${e.seller}</span></div>`
+  ).join("") || "empty — every spend is rejected";
+  $("owner").textContent = state.owner;
+  $("agent").textContent = state.agent;
+}
+load().catch(e => { $("policy-pill").textContent = "failed to load: " + e.message;
+                    $("policy-pill").className = "pill bad"; });
+
+$("try-402").addEventListener("click", async () => {
+  const out = $("challenge");
+  out.hidden = false;
+  out.textContent = "calling…";
+  try {
+    const res = await fetch("/api/price-feed");
+    let text = `HTTP ${res.status}\n`;
+    const required = res.headers.get("PAYMENT-REQUIRED");
+    if (required) {
+      try { text += "PAYMENT-REQUIRED:\n" + JSON.stringify(JSON.parse(atob(required)), null, 2); }
+      catch { text += "PAYMENT-REQUIRED: " + required; }
+    }
+    text += "\n" + (await res.text());
+    out.textContent = text;
+  } catch (e) { out.textContent = "request failed: " + e.message; }
+});
+</script>
+</body>
+</html>

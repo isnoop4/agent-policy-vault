@@ -2,6 +2,7 @@
 // policy vault (scheme "exact-vault", see vault-scheme.mjs).
 //
 //   GET  /                  free: what is for sale and how payment works
+//   GET  /demo              free: phone-friendly owner/agent demo page
 //   GET  /api/price-feed    paid: 402 until a vault spend settles on-chain
 //   GET  /api/vault-state   free: live vault policy/budget (for dashboards)
 //   POST /facilitator/verify    x402 facilitator endpoint
@@ -52,6 +53,11 @@ const facilitator = new x402Facilitator().register(
 
 const app = express();
 app.use(express.json());
+
+// Demo page (static, no keys, read-only against /api/vault-state + 402 probe).
+app.get("/demo", (_req, res) => {
+  res.sendFile(new URL("../public/demo.html", import.meta.url).pathname);
+});
 
 // --- Facilitator endpoints -------------------------------------------------
 app.get("/facilitator/supported", (_req, res) => {
