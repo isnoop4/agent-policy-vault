@@ -91,3 +91,49 @@ back to the values above. Note the hostile attempt was rejected at
 facilitator simulation, so no failed settlement transaction exists for it;
 the on-chain failed-transaction proofs are the direct `spend` rejections
 from 2026-12-23 above.
+
+## Demo page (2026-12-25)
+
+Phone-friendly owner/agent demo page served by the gateway at `GET /demo`
+(live policy from `/api/vault-state`, price-feed payment flow, honest
+limits). Verified HTTP 200, live policy read, unpaid 402; gateway tests
+7/7. Local commit `094732d`.
+
+## Full end-to-end + hostile run (2026-12-26)
+
+The exact judge/video scenario, run fresh on testnet:
+
+- ✅ Unpaid request → HTTP 402, `exact-vault` requirements for
+  `price-feed` (0.04 TUSD).
+- ✅ Agent pays inside policy → HTTP 200 + data (XLM/USD from
+  CoinGecko), settlement tx
+  `37bb1dd8948d0a07c124f00fb862c55498476df6541f73b4b202f343d4c2efbc`
+  (vault 9.88 → 9.84 TUSD).
+- ❌ Owner tightened per-call cap to 0.01 TUSD
+  (`9959471d68c2bad9dbf1d66c14045047c105aeae4a20f7e188667f94301b3953`):
+  normal agent client refused (`PerCallCapExceeded`, Error #6);
+  hand-signed hostile payload got HTTP 402 `vault_policy_rejected`,
+  no data, no balance change. That gateway rejection happens at
+  facilitator simulation, so no failed settlement tx exists for it —
+  the on-chain failed transactions are the direct `spend` proofs below.
+  Policy restored:
+  `a67f61cc652118898daa79c7c9c251629f664472c974d3ab149cc756bc839c54`.
+
+Fresh on-chain rejection proofs (real FAILED transactions, same day):
+
+- ❌ Over per-call cap — 0.1000001 TUSD to allowlisted seller
+  (`Error(Contract, #6)` PerCallCapExceeded):
+  `af46f96e525a1e830346891a7c9fd77b6d124502eeb745613b5f1c6e79fcdd66`
+- ❌ Seller not on allowlist — 0.01 TUSD to the owner address
+  (`Error(Contract, #8)` NotAllowlisted):
+  `606e16f34f04ecbb06e5000f1e08041d92257f92ba09f57efa9afcfd3707116d`
+- ❌ Expired policy — expiry set in the past
+  (`f2c3926369e389a720d64efe56572c8f9554c625cff860d504b69454f48a6a04`),
+  0.01 TUSD spend rejected (`Error(Contract, #5)` PolicyExpired):
+  `eda8ced484aeeae69bb3dca627d51be2405298165378a1bb9c11763824743b0d`;
+  policy restored to demo values:
+  `3f1d00c741e6480d7deff1a41aa28f5a0dc0ca2dfc272af085da031192e8d091`
+
+After the run: vault balance 9.84 TUSD, spent today 0.04 TUSD, policy
+back to the demo values above (per-call 0.10, daily 0.25, expiry
+2026-12-30). Contract tests 12/12, gateway tests 7/7.
