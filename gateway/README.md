@@ -43,7 +43,37 @@ FACILITATOR_SECRET=S... AGENT_SECRET=S... OWNER_SECRET=S... npm run demo
 Defaults point at the testnet deployment in [`../DEPLOYMENT.md`](../DEPLOYMENT.md);
 override with `VAULT_CONTRACT`, `TOKEN_CONTRACT`, `SELLER_ADDRESS`,
 `LISTING`, `PRICE`, `STELLAR_RPC_URL`, `PORT` (see `src/config.mjs` and
-`.env.example`). Secrets come from the environment only.
+`.env.example`). Secrets come from the environment only. There is no
+committed `package-lock.json`; direct dependencies are pinned exactly in
+`package.json`, transitive versions resolve at install time.
+
+### Running it yourself (judge path, your own testnet keys)
+
+You do not need the demo deployment's keys. Note the gateway requires
+`FACILITATOR_SECRET` at startup even for the read-only demo page and
+`/api/vault-state`, so generate your own throwaway testnet keypair for
+that role:
+
+1. Generate three testnet keypairs (owner, agent, seller/facilitator)
+   with the Stellar CLI (`stellar keys generate <name> --network testnet`)
+   or any Stellar SDK, and fund each with Friendbot
+   (`https://friendbot.stellar.org/?addr=<public-address>`) so the
+   accounts exist on testnet. Testnet only — never use mainnet keys.
+2. Read-only check against the demo deployment: start the gateway with
+   your throwaway facilitator secret
+   (`FACILITATOR_SECRET=S... npm start`). A warning that the facilitator
+   address differs from the seller is expected in this mode; settlement
+   would not work, but `GET /demo`, `GET /api/vault-state`, and the
+   unpaid `GET /api/price-feed` → HTTP `402` probe all work read-only.
+3. Full paid flow: deploy your own vault (`stellar contract build`, then
+   deploy + `initialize(owner, agent, token)`, `deposit`, `set_policy`
+   with your seller allowlisted for `price-feed`), then run the gateway
+   with `FACILITATOR_SECRET` = your seller secret,
+   `SELLER_ADDRESS` = your seller address, and `VAULT_CONTRACT` /
+   `TOKEN_CONTRACT` pointing at your deployment. The facilitator address
+   must equal `SELLER_ADDRESS` for settlement. Then
+   `AGENT_SECRET=S... npm run agent` buys once, and the demo script
+   (which also needs `OWNER_SECRET`) runs the full scenario.
 
 The demo script runs the full scenario: unpaid → 402, agent pays inside
 policy → 200 + on-chain settlement, owner tightens the per-call cap below
