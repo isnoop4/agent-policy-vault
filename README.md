@@ -116,7 +116,10 @@ Network: Stellar testnet. Explorer: https://stellar.expert/explorer/testnet
 | Seller (`price-feed`) | `GBDQUTE5JQC23FYLVLVWVJNAFY2MWSTQZWN5HCSYK7JXTTDCMV2HCA32` |
 
 Demo policy: per-call cap 0.10 TUSD, daily cap 0.25 TUSD, allowlist =
-the seller above for listing `price-feed`, expiry 2026-12-30. TUSD is a
+the seller above for listing `price-feed`, expiry 2027-01-31 (extended
+on 2026-12-30 so the demo stays live through judging; `set_policy` tx
+[`bda73f58e0942c7a72b722ac357a0e6c26286f064c1125e2fc529d04410de596`](https://stellar.expert/explorer/testnet/tx/bda73f58e0942c7a72b722ac357a0e6c26286f064c1125e2fc529d04410de596)).
+TUSD is a
 self-issued test asset (7 decimals, like USDC/PYUSD/USDY SACs) so the
 demo never touches real funds; the vault is token-agnostic — point
 `initialize` at a dollar SAC to use it with a real Stellar dollar.

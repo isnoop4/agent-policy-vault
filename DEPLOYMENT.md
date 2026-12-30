@@ -27,7 +27,9 @@ with a real Stellar dollar.
 
 - Per-call cap: `1_000_000` (0.10 TUSD)
 - Daily cap: `2_500_000` (0.25 TUSD)
-- Expiry: `1798597964` (2026-12-30T02:32:44Z)
+- Expiry: `1798597964` (2026-12-30T02:32:44Z) during the proofs;
+  extended 2026-12-30 to `1801439999` (2027-01-31T23:59:59Z), see
+  "Policy expiry extension" at the end of this file
 - Allowlist: seller above, listing `price-feed`
 - Vault funded with 10 TUSD
 
@@ -137,3 +139,17 @@ Fresh on-chain rejection proofs (real FAILED transactions, same day):
 After the run: vault balance 9.84 TUSD, spent today 0.04 TUSD, policy
 back to the demo values above (per-call 0.10, daily 0.25, expiry
 2026-12-30). Contract tests 12/12, gateway tests 7/7.
+
+## Policy expiry extension (2026-12-30)
+
+The demo policy above expired 2026-12-30T02:32:44Z, before judging.
+The owner extended it with the same caps and allowlist, expiry only
+moved to `1801439999` (2027-01-31T23:59:59Z), so the deployment judges
+read is live:
+
+- `set_policy` (per-call 0.10, daily 0.25, expiry 2027-01-31,
+  allowlist seller/`price-feed`):
+  `bda73f58e0942c7a72b722ac357a0e6c26286f064c1125e2fc529d04410de596`
+
+Verified with `get_state` after the transaction: expiry `1801439999`,
+vault balance still 9.84 TUSD, spent today 0.
